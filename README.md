@@ -1,4 +1,4 @@
-# ⚡ Free-LLM-Proxmox
+# ⚡ FreeLLMServer
 
 One-Click-Installer (Proxmox VE, LXC) für den **[Free-LLM Router](https://github.com/nejib1/Free-LLM)** (MIT, [free-llm.com/router](https://free-llm.com/router)).
 
@@ -20,7 +20,7 @@ Der Router spricht außerdem `/v1/responses` (Codex), `/v1/embeddings`, Ollama (
 Auf dem Proxmox-Host als root:
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Free-LLM-Proxmox/main/install/freellm.sh)"
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/FreeLLMServer/main/install/freellm.sh)"
 ```
 
 Ohne Keys läuft der Router im **Gast-Modus** (wenige Modelle, eng limitiert). Für echte Arbeit Keys mitgeben – die Gratis-Keys dauern je ~1 Minute, meist ohne Kreditkarte:
@@ -42,7 +42,7 @@ Ohne Keys läuft der Router im **Gast-Modus** (wenige Modelle, eng limitiert). F
 Beispiel mit den drei wichtigsten Keys:
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Free-LLM-Proxmox/main/install/freellm.sh)" --groq-key gsk_… --gemini-key AIza… --openrouter-key sk-or-…
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/FreeLLMServer/main/install/freellm.sh)" --groq-key gsk_… --gemini-key AIza… --openrouter-key sk-or-…
 ```
 
 Alternativ eine Env-Datei mitgeben (wird bevorzugt, Keys stehen dann nicht in der Shell-History):
@@ -125,7 +125,7 @@ Alle Befehle exakt kopierbar (ersetze ggf. `<CT-IP>`):
 
 ```bash
 # Status inkl. Router-Key, Providern und letztem Update-Lauf
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Free-LLM-Proxmox/main/install/freellm.sh)" --status
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/FreeLLMServer/main/install/freellm.sh)" --status
 
 # Logs (Router + Update-Timer), optional Zeilenzahl
 … " --logs 200

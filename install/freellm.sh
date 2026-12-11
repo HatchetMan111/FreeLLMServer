@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  ⚡ Free-LLM Router – One-Click-Installer (Proxmox VE)
-#  https://github.com/HatchetMan111/Free-LLM-Proxmox
+#  https://github.com/HatchetMan111/FreeLLMServer
 #
 #  Erstellt einen unprivilegierten LXC-Container und installiert darin den
 #  Free-LLM Router (https://github.com/nejib1/Free-LLM, MIT): alle kostenlosen
@@ -19,7 +19,7 @@
 #    Modell:        auto | auto:coding | auto:smart | auto:fast | …
 #
 #  Installation (auf dem Proxmox-Host als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Free-LLM-Proxmox/main/install/freellm.sh)"
+#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/FreeLLMServer/main/install/freellm.sh)"
 #
 #  Mit Gratis-Keys der Provider (empfohlen, sonst Gast-Modus):
 #    ... " --groq-key gsk_… --gemini-key AIza… --openrouter-key sk-or-…
@@ -35,7 +35,7 @@ set -Eeuo pipefail
 INSTALLER_VERSION="1.0.0"
 APP_NAME="freellm"
 REPO_OWNER="HatchetMan111"
-REPO_REPO="Free-LLM-Proxmox"
+REPO_REPO="FreeLLMServer"
 
 UPSTREAM_URL="https://github.com/nejib1/Free-LLM.git"
 ROUTER_TAG=""                       # leer = neuestes router-v*-Tag auflösen
@@ -80,7 +80,7 @@ TMP_DIR=""
 LOG_FILE="${FREELLM_LOG_FILE:-/tmp/${APP_NAME}-installer-$(date +%Y%m%d-%H%M%S).log}"
 # Fertiger Einzeiler für Hinweise/Fehlerausgaben – exakt kopierbar.
 # shellcheck disable=SC2016  # Absicht: Literal, das zum Ausgeben gedacht ist
-ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Free-LLM-Proxmox/main/install/freellm.sh)"'
+ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/FreeLLMServer/main/install/freellm.sh)"'
 
 # ── Keys / Update-Modus (Werte werden NIE geloggt) ──────────────────────────
 ROUTER_KEY=""                       # leer = generieren (Install) / bestehend behalten (Update)
@@ -649,7 +649,7 @@ print_help() {
     cat <<'EOF'
 ⚡ Free-LLM Router – Proxmox-Installer (alle Gratis-LLM-APIs hinter EINER Adresse)
 
-Installation:   bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Free-LLM-Proxmox/main/install/freellm.sh)"
+Installation:   bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/FreeLLMServer/main/install/freellm.sh)"
 
 Optionen (hinter dem schließenden Anführungszeichen anhängen, z. B. ... " --id 210):
   --id ID          Container-ID (Default: nächste freie ab 200)

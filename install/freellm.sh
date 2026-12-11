@@ -34,7 +34,7 @@
 set -Eeuo pipefail
 
 # ── Defaults ────────────────────────────────────────────────────────────────
-INSTALLER_VERSION="1.0.1"
+INSTALLER_VERSION="1.0.2"
 APP_NAME="freellm"
 REPO_OWNER="HatchetMan111"
 REPO_REPO="FreeLLMServer"
@@ -356,15 +356,21 @@ storage_table() {
             u = v
             gsub(/[0-9.,]/, "", u)
             u = toupper(u)
-            if (u == "") return n / 1073741824
+            # Plain numbers WITHOUT a unit are KiB when the header says (KiB)
+            # (live: ProxSmartHome PVE 9 – "36293511" KiB ≈ 34.6 GiB), otherwise
+            # bytes (old format). Dividing KiB by the byte divisor gave "0.0 GB".
+            if (u == "") return kib ? n / 1048576 : n / 1073741824
             if (u ~ /^K/) return n / 1048576
             if (u ~ /^M/) return n / 1024
             if (u ~ /^G/) return n
             if (u ~ /^T/) return n * 1024
             if (u ~ /^P/) return n / 1048576
-            return n / 1073741824
+            return kib ? n / 1048576 : n / 1073741824
         }
-        NR == 1 { next }
+        NR == 1 {
+            for (i = 1; i <= NF; i++) if ($i == "(KiB)") kib = 1
+            next
+        }
         NF >= 3 && $3 == "active" {
             nf = NF
             # PVE 9 hängt eine %-Spalte an ("63.72%" oder "63.72") – die

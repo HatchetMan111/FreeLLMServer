@@ -175,9 +175,17 @@ case "$*" in
         echo "local   dir    active 100.00 GiB 40.00 GiB 60.00 GiB 40.00%"
         echo "vmstore lvmthin active 500.00 GiB 10.00 GiB 490.00 GiB 2.00%" ;;
     *)
-        echo "Name    Type    Status Total Used Available %"
-        echo "local   dir     active 100.00 GiB 40.00 GiB 60.00 GiB 40.00%"
-        echo "vmstore lvmthin active 500.00 GiB 10.00 GiB 490.00 GiB 2.00%" ;;
+        if [ -n "${MOCK_PVESM_GIB:-}" ]; then
+            # GiB-Format (manche Hosts/PVE-Versionen)
+            echo "Name    Type    Status Total Used Available %"
+            echo "local   dir     active 100.00 GiB 40.00 GiB 60.00 GiB 40.00%"
+            echo "vmstore lvmthin active 500.00 GiB 10.00 GiB 490.00 GiB 2.00%"
+        else
+            # KiB-Ganzzahlen wie live auf ProxSmartHome (PVE 9): Header "(KiB)"
+            echo "Name             Type     Status     Total (KiB)      Used (KiB) Available (KiB)        %"
+            echo "local             dir     active        71126168        39190020        28277396   55.10%"
+            echo "local-lvm     lvmthin     active       165195776       128902264        36293511   78.03%"
+        fi ;;
 esac
 MOCKEOF
 
@@ -398,7 +406,7 @@ reset_state() {
     export FREELLM_SYSTEMD_DIR="${MOCK_ROOT}/etc/systemd/system"
     export FREELLM_INNER_LOG="${MOCK_ROOT}/var/log/freellm-setup.log"
     export FREELLM_LOG_FILE="${MOCK_STATE}/installer.log"
-    unset FAIL_SPAWN FAIL_CREATE FAIL_DNS MOCK_SMOKE_FAIL MOCK_NODE_CHECK_FAIL MOCK_APT_FAIL MOCK_GIT_FETCH_FAIL
+    unset FAIL_SPAWN FAIL_CREATE FAIL_DNS MOCK_SMOKE_FAIL MOCK_NODE_CHECK_FAIL MOCK_APT_FAIL MOCK_GIT_FETCH_FAIL MOCK_PVESM_GIB
     CASE_LOG="${MOCK_STATE}/out.log"
 }
 
@@ -459,7 +467,7 @@ run_case_install() {
     run_installer --groq-key gsk_test123 --openrouter-key sk-or-test456
     assert_rc0 "Install Exit 0"
     assert_contains "http://10.99.0.55:4000/v1" "Summary zeigt OpenAI-Base-URL"
-    assert_contains "Storage: vmstore (lvmthin, 490.0 GB frei)" "Storage-Parser liest %-Spalte richtig (490 GB statt 0.0)"
+    assert_contains "Storage: local-lvm (lvmthin, 34.6 GB frei)" "Storage-Parser liest KiB-Format richtig (34.6 GB statt 0.0)"
     assert_not_contains " 0.0 GB frei" "Kein 0.0-GB-Parser-Artefakt (490.0 wuerde sonst Teilstring-matchen)"
     assert_contains "Keys eintragen (empfohlen" "Summary erklärt Keys per UI"
     assert_contains "http://10.99.0.55:4000/#keys" "Summary zeigt Direktlink zur Keys-Seite"
@@ -644,6 +652,16 @@ run_case_qm_collision() {
     assert_contains "Nächste freie CT-ID: 201" "Summary/Log nennt die gewählte ID 201"
 }
 
+run_case_pvesm_gib() {
+    case_start "Case 11: pvesm im GiB-Format (anderer Host) parst ebenfalls richtig"
+    reset_state gib
+    export MOCK_PVESM_GIB=1
+    run_installer --id 230
+    assert_rc0 "Install im GiB-Format Exit 0"
+    assert_contains "Storage: vmstore (lvmthin, 490.0 GB frei)" "GiB-Parser liefert 490.0 GB"
+    unset MOCK_PVESM_GIB
+}
+
 main() {
     write_mocks
     export PATH="${FAKEBIN}:${PATH}"
@@ -664,13 +682,14 @@ main() {
         FREELLM_INNER_LOG="${MOCK_ROOT}/var/log/freellm-setup.log" \
         FREELLM_LOG_FILE="${MOCK_STATE}/installer.log"
     CASE_LOG="${MOCK_STATE}/out.log"
-    unset FAIL_SPAWN FAIL_CREATE FAIL_DNS MOCK_SMOKE_FAIL MOCK_NODE_CHECK_FAIL MOCK_APT_FAIL MOCK_GIT_FETCH_FAIL
+    unset FAIL_SPAWN FAIL_CREATE FAIL_DNS MOCK_SMOKE_FAIL MOCK_NODE_CHECK_FAIL MOCK_APT_FAIL MOCK_GIT_FETCH_FAIL MOCK_PVESM_GIB
     run_case_oneliner_forms
     run_case_unknown_option
     run_case_update_sh
     run_case_env_file
     run_case_uninstall
     run_case_qm_collision
+    run_case_pvesm_gib
 
     echo ""
     echo "════════════════════════════════════════════════════════════"

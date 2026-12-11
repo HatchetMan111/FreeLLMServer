@@ -146,6 +146,15 @@ case "$cmd" in
 esac
 MOCKEOF
 
+    cat > "${FAKEBIN}/mock-qm" <<'MOCKEOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "list" ]; then
+    echo "      VMID NAME                 STATUS     MEM(MB) BOOT DISK(s)           ignored?"
+    cat "${MOCK_STATE:-/tmp}/qms" 2>/dev/null || true
+fi
+exit 0
+MOCKEOF
+
     cat > "${FAKEBIN}/mock-pveam" <<'MOCKEOF'
 #!/usr/bin/env bash
 echo "pveam $*" >> "${MOCK_STATE:-/tmp}/calls.log"
@@ -357,7 +366,7 @@ exit 0
 MOCKEOF
 
     local pair name
-    for pair in pct:mock-pct pveam:mock-pveam pvesm:mock-pvesm curl:mock-curl \
+    for pair in pct:mock-pct qm:mock-qm pveam:mock-pveam pvesm:mock-pvesm curl:mock-curl \
                 git:mock-git node:mock-node systemctl:mock-systemctl \
                 apt-get:mock-apt-get useradd:mock-useradd id:mock-id \
                 getent:mock-getent hostname:mock-hostname chown:mock-chown \
@@ -381,6 +390,7 @@ reset_state() {
     printf 'router-v1.6.2\nrouter-v1.6.1\nrouter-v1.5.0\n' > "${MOCK_STATE}/git-tags"
     printf 'deadbeefcafe1234\n' > "${MOCK_STATE}/head-sha"
     : > "${MOCK_STATE}/calls.log"
+    : > "${MOCK_STATE}/qms"
     export MOCK_STATE
     export FREELLM_APP_BASE="${MOCK_ROOT}/opt/freellm"
     export FREELLM_CONFIG_DIR="${MOCK_ROOT}/etc/freellm"
@@ -449,6 +459,10 @@ run_case_install() {
     run_installer --groq-key gsk_test123 --openrouter-key sk-or-test456
     assert_rc0 "Install Exit 0"
     assert_contains "http://10.99.0.55:4000/v1" "Summary zeigt OpenAI-Base-URL"
+    assert_contains "Storage: vmstore (lvmthin, 490.0 GB frei)" "Storage-Parser liest %-Spalte richtig (490 GB statt 0.0)"
+    assert_not_contains " 0.0 GB frei" "Kein 0.0-GB-Parser-Artefakt (490.0 wuerde sonst Teilstring-matchen)"
+    assert_contains "Keys eintragen (empfohlen" "Summary erklärt Keys per UI"
+    assert_contains "http://10.99.0.55:4000/#keys" "Summary zeigt Direktlink zur Keys-Seite"
     assert_contains "Router-Key:" "Summary zeigt Router-Key-Zeile"
     assert_not_contains "gsk_test123" "Provider-Key taucht NICHT im Log auf"
     assert_not_contains "sk-or-test456" "OpenRouter-Key taucht NICHT im Log auf"
@@ -620,6 +634,16 @@ run_case_uninstall() {
     fi
 }
 
+run_case_qm_collision() {
+    case_start "Case 10: VM-ID belegt (qm) -> nächste freie CT-ID wird gewählt"
+    reset_state qm
+    printf '200        bestehende-vm        running    4096    0                  \n' > "${MOCK_STATE}/qms"
+    run_installer
+    assert_rc0 "Install ohne --id bei belegter 200 Exit 0"
+    assert_file_exists "${MOCK_STATE}/cts/201.tpl" "CT 201 wurde angelegt (200 von QEMU belegt)"
+    assert_contains "Nächste freie CT-ID: 201" "Summary/Log nennt die gewählte ID 201"
+}
+
 main() {
     write_mocks
     export PATH="${FAKEBIN}:${PATH}"
@@ -646,6 +670,7 @@ main() {
     run_case_update_sh
     run_case_env_file
     run_case_uninstall
+    run_case_qm_collision
 
     echo ""
     echo "════════════════════════════════════════════════════════════"

@@ -23,7 +23,19 @@ Auf dem Proxmox-Host als root:
 bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/FreeLLMServer/main/install/freellm.sh)"
 ```
 
-Ohne Keys läuft der Router im **Gast-Modus** (wenige Modelle, eng limitiert). Für echte Arbeit Keys mitgeben – die Gratis-Keys dauern je ~1 Minute, meist ohne Kreditkarte:
+Das war's schon – **keine Keys im Terminal nötig**. Der Router startet ohne Keys im **Gast-Modus** (wenige Modelle, eng limitiert). Die Provider-Keys trägst du danach bequem im Browser ein:
+
+### Keys eintragen (empfohlen, über die UI)
+
+1. Dashboard im Browser öffnen: `http://<CT-IP>:4000/`
+2. **Router-Key eingeben** – er steht in der Installations-Summary (der Router verlangt ihn einmalig, das Dashboard merkt ihn sich dann).
+3. Direkt zu den Keys springen: **`http://<CT-IP>:4000/#keys`**
+4. Dort z. B. den Groq-, Gemini- und OpenRouter-Key einfügen. Jeder Key wird **sofort getestet** – ein Zahlendreher fällt direkt auf, statt erst beim ersten Chat.
+5. Fertig. Ab dem ersten Key stehen dir alle Modelle des Providers zur Verfügung (mit 2–3 Keys sind es schon Dutzende).
+
+Die Gratis-Keys selbst gibt es bei den Providern (je ~1 Minute, meist ohne Kreditkarte):
+
+| Provider | Gratis-Key hier | (alternativ als Install-Flag) |
 
 | Provider | Gratis-Key hier | Flag |
 |---|---|---|
@@ -39,7 +51,7 @@ Ohne Keys läuft der Router im **Gast-Modus** (wenige Modelle, eng limitiert). F
 | Cloudflare Workers AI | https://dash.cloudflare.com (Key + Account-ID nötig) | `--cloudflare-key` + `--cloudflare-account-id` |
 | **Alle anderen** (Kilo, LLM7, Modi, …) | Katalog auf [free-llm.com](https://free-llm.com) | `--provider-key slug=WERT` (wiederholbar) |
 
-Beispiel mit den drei wichtigsten Keys:
+Wer die Keys lieber gleich beim Install mitgibt (alternativ zur UI oben), kann das natürlich auch tun. Beispiel mit den drei wichtigsten Keys:
 
 ```bash
 bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/FreeLLMServer/main/install/freellm.sh)" --groq-key gsk_… --gemini-key AIza… --openrouter-key sk-or-…

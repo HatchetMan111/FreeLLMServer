@@ -21,7 +21,9 @@
 #  Installation (auf dem Proxmox-Host als root):
 #    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/FreeLLMServer/main/install/freellm.sh)"
 #
-#  Mit Gratis-Keys der Provider (empfohlen, sonst Gast-Modus):
+#  Provider-Keys kommen am einfachsten über die Web-UI (Dashboard → #keys).
+#  Der Einzeiler läuft auch ganz ohne Keys (Gast-Modus). Wer will, gibt sie
+#  schon hier mit:
 #    ... " --groq-key gsk_… --gemini-key AIza… --openrouter-key sk-or-…
 #
 #  Update / Deinstall / Status / Logs / Debug:
@@ -32,7 +34,7 @@
 set -Eeuo pipefail
 
 # ── Defaults ────────────────────────────────────────────────────────────────
-INSTALLER_VERSION="1.0.0"
+INSTALLER_VERSION="1.0.1"
 APP_NAME="freellm"
 REPO_OWNER="HatchetMan111"
 REPO_REPO="FreeLLMServer"
@@ -170,8 +172,13 @@ fi
 
 # ── Hilfsfunktionen ────────────────────────────────────────────────────────
 find_free_id() {
-    local id="$ID_SCAN_START"
-    while pct list 2>/dev/null | awk '{print $1}' | grep -qx "$id"; do
+    # CT-IDs sind systemweit eindeutig: eine QEMU-VM blockiert dieselbe Nummer.
+    # Deshalb pct- UND qm-Listen prüfen (Live-Fund: "VM 204 already exists",
+    # obwohl in pct list nichts stand).
+    local id="$ID_SCAN_START" used=""
+    used=$( { pct list 2>/dev/null | awk 'NR>1 {print $1}'; \
+              qm list 2>/dev/null | awk 'NR>1 {print $1}'; } | LC_ALL=C sort -u || true)
+    while grep -qx "$id" <<<"$used"; do
         id=$((id + 1))
     done
     echo "$id"
@@ -360,7 +367,12 @@ storage_table() {
         NR == 1 { next }
         NF >= 3 && $3 == "active" {
             nf = NF
-            if ($(NF - 1) ~ /^[KMGTPE]i?B?$/ && $NF ~ /^[0-9]+([.,][0-9]+)?$/) {
+            # PVE 9 hängt eine %-Spalte an ("63.72%" oder "63.72") – die
+            # Prozentzahl ist NICHT der freie Platz. Live-Fund ProxSmartHome:
+            # ohne diesen Zweig wurde der %-Wert als Bytes gelesen → "0.0 GB".
+            if ($NF ~ /%$/) {
+                nf = NF - 1
+            } else if ($(NF - 1) ~ /^[KMGTPE]i?B?$/ && $NF ~ /^[0-9]+([.,][0-9]+)?$/) {
                 nf = NF - 1
             }
             unit = $nf
@@ -673,7 +685,8 @@ Optionen (hinter dem schließenden Anführungszeichen anhängen, z. B. ... " --i
                    mit Smoke-Test + Rollback. data-only: Timer aktualisiert nur
                    den Live-Katalog, Code bleibt auf der installierten Version.
 
-  Provider-Keys (Gratis-Keys, empfohlen – ohne Keys läuft der Gast-Modus):
+  Provider-Keys (optional – am einfachsten später im Dashboard eintragen,
+  siehe --status bzw. http://<CT-IP>:<PORT>/#keys; ohne Keys läuft der Gast-Modus):
   --groq-key      --gemini-key     --openrouter-key   --mistral-key
   --cerebras-key  --cohere-key     --nvidia-key       --sambanova-key
   --together-key  --cloudflare-key (+ --cloudflare-account-id)
@@ -1208,11 +1221,22 @@ print_summary() {
     echo -e "  ${GREEN}${BOLD}════════════════════════════════════════════════════════════${NC}"
     if [[ -n "$providers" ]]; then
         echo -e "  ${GREEN}  Provider mit Key:   ${providers}${NC}"
+        echo -e "  ${GREEN}                      (weitere jederzeit im Dashboard unter #keys nachtragen)${NC}"
     else
-        echo -e "  ${YELLOW}  Provider mit Key:   keine – Gast-Modus (langsam), Keys im Dashboard${NC}"
-        echo -e "  ${YELLOW}                      unter „Free keys“ nachtragen oder --update mit${NC}"
-        echo -e "  ${YELLOW}                      z. B. --groq-key gsk_… ausführen.${NC}"
+        echo -e "  ${YELLOW}  Provider mit Key:   noch keine – Gast-Modus (langsam, wenige Modelle).${NC}"
+        echo -e "  ${YELLOW}                      Keys jetzt bequem im Browser eintragen (Schritte unten).${NC}"
     fi
+    echo ""
+    echo -e "  ${CYAN}Keys eintragen (empfohlen – im Browser, keine Keys im Terminal nötig):${NC}"
+    echo "   1. Dashboard öffnen:    http://${ct_ip}:${PORT}/"
+    echo "   2. Router-Key eingeben: ${key:-<Router-Key aus der Summary oben>}  (das Dashboard fragt danach)"
+    echo "   3. Keys-Seite öffnen:   http://${ct_ip}:${PORT}/#keys"
+    echo "      Dort z. B. Groq-, Gemini- und OpenRouter-Key einfügen – jeder wird"
+    echo "      sofort getestet, Fehler (z. B. Zahlendreher) sieht man direkt."
+    echo "   4. Fertig. Die Harnesses unten funktionieren ab dem ersten Key richtig."
+    echo "   Gratis-Keys gibt es hier: https://free-llm.com (je Provider ~1 Minute,"
+    echo "   meist ohne Kreditkarte). Alternativ Keys per --update nachreichen:"
+    echo "      ${ONE_LINER} --update --groq-key gsk_… --gemini-key AIza…"
     echo ""
     echo -e "  ${CYAN}So kommen die Harnesses dran (Modell immer z. B. auto:coding):${NC}"
     echo "  OpenAI-kompatibel (ZCode, OpenCode, Codex, Custom-Clients):"
@@ -1286,14 +1310,25 @@ do_install() {
     table="$(storage_table)"
     if [[ -z "$DEFAULT_STORAGE" ]]; then
         choice="$(choose_storage "$table" || true)"
-        [[ -n "$choice" ]] || die "Kein Storage mit Content 'rootdir' und genug Platz gefunden.
+        [[ -n "$choice" ]] || die "Kein Storage mit Content 'rootdir' gefunden.
   Prüfe: pvesm status --content rootdir   oder --storage NAME setzen."
         DEFAULT_STORAGE="${choice%%|*}"
-        ok "Storage automatisch: ${DEFAULT_STORAGE} ($(cut -d'|' -f2 <<<"$choice"), $(cut -d'|' -f3 <<<"$choice") GB frei)"
     else
         choice="$(choose_storage "$table")" || die "Storage '$DEFAULT_STORAGE' ist nicht nutzbar."
-        ok "Storage: ${DEFAULT_STORAGE} ($(cut -d'|' -f2 <<<"$choice"), $(cut -d'|' -f3 <<<"$choice") GB frei)"
     fi
+    # Harte Platz-Prüfung statt blind loszulegen: mit zu wenig Platz scheitert
+    # pct create erst nach Minuten – oder der CT landet halb angelegt.
+    local free_gb
+    free_gb="$(cut -d'|' -f3 <<<"$choice")"
+    if awk -v a="$free_gb" -v b="$CT_ROOTFS" 'BEGIN { exit !(a < b) }'; then
+        err "Storage '${DEFAULT_STORAGE}' hat nur ${free_gb} GB frei – der Container braucht ${CT_ROOTFS} GB."
+        err "Aktuelle Storages (pvesm status --content rootdir):"
+        pvesm status --content rootdir 2>/dev/null | sed 's/^/    /' >&2 || true
+        die "Kein Storage mit genug Platz wurde gewählt.
+  --rootfs kleiner setzen (z. B. --rootfs 6) oder mit --storage NAME einen großen wählen.
+  Neu starten z. B.: ${ONE_LINER} --storage <NAME>"
+    fi
+    ok "Storage: ${DEFAULT_STORAGE} ($(cut -d'|' -f2 <<<"$choice"), ${free_gb} GB frei)"
 
     header "Container anlegen"
     local tpl
@@ -1375,7 +1410,19 @@ do_install() {
     fi
 
     info "pct create ${CT_ID} (${CT_CORES} vCPU, ${CT_MEMORY} MB RAM, ${CT_ROOTFS} GB, ${DEFAULT_STORAGE}) ..."
-    if ! pct create "${pct_args[@]}"; then
+    local create_out=""
+    if ! create_out="$(pct create "${pct_args[@]}" 2>&1)"; then
+        if [[ -n "$create_out" ]]; then printf '    %s\n' "${create_out//$'\n'/$'\n    '}" >&2; fi
+        if grep -q "already exists" <<<"$create_out"; then
+            # IDs sind systemweit eindeutig (CT + QEMU) – die belegte ID wurde
+            # vermutlich von einer bestehenden VM genutzt. NICHTS löschen.
+            die "Die ID ${CT_ID} ist schon vergeben (CT- oder VM-ID).
+  Belegte IDs ansehen: pct list ; qm list
+  Neu starten mit der nächsten freien Nummer, z. B.:
+    ${ONE_LINER} --id 205
+  (ohne --id wählt der Installer selbst eine über pct UND qm freie ID.)
+  Die bestehende VM/den CT bitte nicht löschen, wenn er nicht von diesem Lauf ist."
+        fi
         # Ein gescheitertes pct create kann eine halbe CT-Config hinterlassen →
         # die ID ist danach für jeden Re-Run blockiert.
         err "pct create fehlgeschlagen (Template ${tpl}, rootfs ${DEFAULT_STORAGE}:${CT_ROOTFS})."
@@ -1387,6 +1434,7 @@ do_install() {
         fi
         die "Container ${CT_ID} wurde nicht angelegt."
     fi
+    if [[ -n "$create_out" ]]; then printf '    %s\n' "${create_out//$'\n'/$'\n    '}"; fi
     ok "Container ${CT_ID} angelegt."
 
     info "Starte Container ..."
@@ -1551,6 +1599,9 @@ do_status() {
             echo "  Provider:   ${providers}"
         else
             echo "  Provider:   keine Keys hinterlegt (Gast-Modus)"
+            if [[ -n "$ip" ]]; then
+                echo "  Keys:       im Dashboard eintragen: http://${ip}:${PORT}/#keys"
+            fi
         fi
     fi
     local pw

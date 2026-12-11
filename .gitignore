@@ -1,0 +1,7 @@
+# Lokale Key-Dateien nie committen
+keys.env
+*.local.env
+.env
+
+# Test-Artefakte
+*.log
